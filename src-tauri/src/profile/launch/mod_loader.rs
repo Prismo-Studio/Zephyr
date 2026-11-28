@@ -70,6 +70,12 @@ pub(super) fn bepinex_preloader_path(profile_dir: &Path) -> Result<PathBuf> {
         "BepInEx.IL2CPP.dll",
     ];
 
+    if !core_dir.exists() {
+        bail!(
+            "BepInEx is not installed in this profile. Install it, or any mod that needs it, from the Browse page."
+        );
+    }
+
     let result = core_dir
         .read_dir()
         .context("failed to read BepInEx core directory. Is BepInEx installed?")?

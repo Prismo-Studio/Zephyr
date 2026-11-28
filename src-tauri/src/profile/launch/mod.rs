@@ -32,6 +32,7 @@ mod mod_loader;
 mod platform;
 
 pub mod commands;
+pub mod steam_wrapper;
 
 #[derive(Serialize, Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase", tag = "type", content = "content")]
@@ -100,7 +101,7 @@ impl ManagedGame {
     }
 
     fn launch_command(&self, game_dir: &Path, prefs: &Prefs) -> Result<(LaunchMode, Command)> {
-        let (launch_mode, mut platform, game_custom_args) = prefs
+        let (mut launch_mode, mut platform, game_custom_args) = prefs
             .game_prefs
             .get(&*self.game.slug)
             .map(|prefs| {
@@ -122,15 +123,27 @@ impl ManagedGame {
         // if the game has a platform but the setting is unset, fill it in
         platform = platform.or_else(|| self.game.platforms.iter().next());
 
-        let mut command = match (&launch_mode, platform) {
-            // If the setting is `Launcher` and we have a platform, use the platform-specific
-            // launch command (if there is one). Otherwise, fall back to direct execution.
-            (LaunchMode::Launcher, Some(platform)) => {
-                platform::create_launch_command(game_dir, platform, self.game, prefs).transpose()
+        let mut command = if let Some(steam_command) = steam_wrapper::command_for(self.game) {
+            // Steam already counts Zephyr as the running game, so going back
+            // through Steam would be ignored. Run its command line ourselves.
+            info!("using the command Steam started Zephyr with");
+            launch_mode = LaunchMode::Direct {
+                instances: 1,
+                interval_secs: 0.0,
+            };
+            steam_command
+        } else {
+            match (&launch_mode, platform) {
+                // If the setting is `Launcher` and we have a platform, use the platform-specific
+                // launch command (if there is one). Otherwise, fall back to direct execution.
+                (LaunchMode::Launcher, Some(platform)) => {
+                    platform::create_launch_command(game_dir, platform, self.game, prefs)
+                        .transpose()
+                }
+                _ => None,
             }
-            _ => None,
-        }
-        .unwrap_or_else(|| find_executable(game_dir).map(Command::new))?;
+            .unwrap_or_else(|| find_executable(game_dir).map(Command::new))?
+        };
 
         if matches!(launch_mode, LaunchMode::Direct { .. }) {
             command.current_dir(game_dir);

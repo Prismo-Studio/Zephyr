@@ -8,7 +8,7 @@ use tracing::{debug, error, info};
 use crate::{
     game::{self},
     logger,
-    profile::{self, install::InstallOptions, ModManager},
+    profile::{self, install::InstallOptions, launch::steam_wrapper, ModManager},
     state::ManagerExt,
 };
 
@@ -56,6 +56,10 @@ struct Cli {
 
     #[arg(long)]
     no_gui: bool,
+
+    /// The game's own command line, as passed by Steam's `%command%`.
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
+    steam_command: Vec<String>,
 }
 
 impl Cli {
@@ -68,16 +72,26 @@ impl Cli {
             install,
             launch,
             no_gui,
+            steam_command,
         } = self;
 
-        if let Some(slug) = &game {
-            let game = game::from_slug(slug).ok_or_eyre("unknown game slug")?;
+        let game = match &game {
+            Some(slug) => Some(game::from_slug(slug).ok_or_eyre("unknown game slug")?),
+            None if !steam_command.is_empty() => steam_wrapper::find_game(&steam_command),
+            None => None,
+        };
 
+        if let Some(game) = game {
             manager
                 .set_active_game(game, app)
                 .context("failed to set game")?;
 
-            debug!("set active game to {}", slug);
+            debug!("set active game to {}", game.slug);
+        }
+
+        if !steam_command.is_empty() {
+            let game = game.unwrap_or(manager.active_game);
+            steam_wrapper::remember(game, steam_command);
         }
 
         if let Some(name) = &profile {
