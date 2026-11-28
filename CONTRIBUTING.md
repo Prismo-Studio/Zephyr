@@ -190,6 +190,14 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -
 
 Your contribution will be included in the next release. You will be credited in the changelog.
 
+## Releasing
+
+For maintainers:
+
+1. On `dev`, bump the version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`, and rename the changelog's `[Unreleased]` section to `[x.y.z] - date`.
+2. Once CI (dev) is green, run the **Promote** workflow from the Actions tab. It opens a `release/vx.y.z` PR to `master` with the changelog as its description.
+3. Approve and merge it. The **Release** workflow then builds every platform and publishes `vx.y.z` with the changelog notes.
+
 ## License
 
 By contributing to Zephyr, you agree that your contributions will be licensed under the same license as the project (see [LICENSE.md](LICENSE.md)).

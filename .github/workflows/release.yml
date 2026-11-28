@@ -1,15 +1,47 @@
 name: Release
 
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version for this release (e.g. 1.0.2)'
-        required: true
-        default: '0.0.0'
+        description: 'Version to release (defaults to the one in package.json)'
+        required: false
+        default: ''
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-$(node -p "require('./package.json').version")}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          draft=$(gh release view "v$version" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          if [ "$draft" = false ]; then
+            echo "v$version is already released, nothing to build."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
     permissions:
       contents: write
     strategy:
@@ -81,20 +113,20 @@ jobs:
         run: pnpm install
 
       - name: Set version in package.json
-        run: pnpm pkg set version=${{ github.event.inputs.version }}
+        run: pnpm pkg set version=${{ needs.prepare.outputs.version }}
 
       - name: Set version in tauri.conf.json
         shell: bash
         run: |
           cd src-tauri
-          sed -i.bak 's/"version": "[^"]*"/"version": "${{ github.event.inputs.version }}"/' tauri.conf.json
+          sed -i.bak 's/"version": "[^"]*"/"version": "${{ needs.prepare.outputs.version }}"/' tauri.conf.json
           rm -f tauri.conf.json.bak
 
       - name: Set version in Cargo.toml
         shell: bash
         run: |
           cd src-tauri
-          sed -i.bak 's/^version = "[^"]*"/version = "${{ github.event.inputs.version }}"/' Cargo.toml
+          sed -i.bak 's/^version = "[^"]*"/version = "${{ needs.prepare.outputs.version }}"/' Cargo.toml
           rm -f Cargo.toml.bak
 
       - name: Build Tauri app
@@ -107,10 +139,10 @@ jobs:
           VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
           VITE_POSTHOG_HOST: ${{ secrets.VITE_POSTHOG_HOST }}
         with:
-          tagName: v${{ github.event.inputs.version }}
-          releaseName: 'Zephyr v${{ github.event.inputs.version }}'
+          tagName: v${{ needs.prepare.outputs.version }}
+          releaseName: 'Zephyr v${{ needs.prepare.outputs.version }}'
           releaseBody: |
-            ## Zephyr v${{ github.event.inputs.version }}
+            ## Zephyr v${{ needs.prepare.outputs.version }}
 
             ### Downloads
             - **Windows**: `.msi` or `.exe` installer
@@ -123,21 +155,21 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
-  post-release:
-    needs: build
+  publish:
+    needs: [prepare, build]
     runs-on: ubuntu-latest
-    if: success()
     permissions:
       contents: write
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Update latest.json
+      - name: Publish the release with its changelog notes
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add latest.json
-          git diff --staged --quiet || (git commit -m "chore: update latest.json for v${{ github.event.inputs.version }}" && git push)
+          bash .github/scripts/release-notes.sh "$VERSION" > notes.md
+          gh release edit "v$VERSION" --notes-file notes.md --draft=false --latest

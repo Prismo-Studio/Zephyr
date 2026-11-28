@@ -1,0 +1,88 @@
+name: Promote
+
+# Opens the release PR from dev to master. Merging it makes the Release
+# workflow build and publish the version in package.json.
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get a GitHub App token
+        id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.PROMOTE_APP_ID }}
+          private-key: ${{ secrets.PROMOTE_APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Read the version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Check the release is ready
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          draft=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          if [ "$draft" = false ]; then
+            echo "::error::v$VERSION is already released. Bump the version on dev first."
+            exit 1
+          fi
+
+          if ! grep -q "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION."
+            exit 1
+          fi
+
+          if git diff --quiet origin/master HEAD; then
+            echo "::error::dev has nothing master does not already have."
+            exit 1
+          fi
+
+          sha=$(git rev-parse HEAD)
+          ci=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-dev.yml/runs?head_sha=$sha&event=push" \
+            --jq '.workflow_runs[0].conclusion // "missing"')
+          if [ "$ci" != success ]; then
+            echo "::error::CI (dev) on $sha is '$ci', not success."
+            exit 1
+          fi
+
+      - name: Create the release branch
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "release/v$VERSION"
+          git merge --no-edit origin/master
+          git push --force origin "HEAD:refs/heads/release/v$VERSION"
+
+      - name: Open or update the release PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          bash .github/scripts/release-notes.sh "$VERSION" > notes.md
+          printf '\n---\n\nMerging this PR builds and publishes v%s.\n' "$VERSION" >> notes.md
+
+          branch="release/v$VERSION"
+          existing=$(gh pr list --base master --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file notes.md
+            url=$(gh pr view "$existing" --json url --jq .url)
+          else
+            url=$(gh pr create --base master --head "$branch" --title "Release v$VERSION" --body-file notes.md)
+          fi
+          echo "Release PR: $url" >> "$GITHUB_STEP_SUMMARY"
