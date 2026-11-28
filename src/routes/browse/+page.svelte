@@ -91,10 +91,10 @@
 		showHexiumOnly
 			? mods.filter((mm) => mm.source === 'hexium')
 			: showZephyrModsOnly
-			? mods.filter((mm) => mm.uuid.startsWith('zephyrmods:'))
-			: showCurseForgeOnly
-				? mods.filter((mm) => mm.uuid.startsWith('curseforge:') || isServerMod(mm))
-				: mods
+				? mods.filter((mm) => mm.uuid.startsWith('zephyrmods:'))
+				: showCurseForgeOnly
+					? mods.filter((mm) => mm.uuid.startsWith('curseforge:') || isServerMod(mm))
+					: mods
 	);
 
 	let displayedMods = $derived.by(() => {
