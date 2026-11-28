@@ -29,7 +29,7 @@ pub fn remember(game: Game, args: Vec<String>) {
 
 pub fn command_for(game: Game) -> Option<Command> {
     let guard = STEAM_COMMAND.lock().unwrap();
-    let steam_command = guard.as_ref().filter(|cmd| cmd.slug == &*game.slug)?;
+    let steam_command = guard.as_ref().filter(|cmd| cmd.slug == *game.slug)?;
     let (program, args) = steam_command.args.split_first()?;
 
     let mut command = Command::new(program);
