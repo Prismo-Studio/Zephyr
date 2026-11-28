@@ -144,15 +144,30 @@ impl TryFrom<Intern<String>> for VersionIdent {
     ///
     /// This does not allocate or copy memory.
     fn try_from(value: Intern<String>) -> Result<Self, ParseError> {
-        let mut indices = value.match_indices('-').map(|(i, _)| i);
+        let dashes = value.match_indices('-').map(|(i, _)| i).collect::<Vec<_>>();
+        if dashes.len() < 2 {
+            return Err(ParseError);
+        }
 
-        let version_start = indices.next_back().ok_or(ParseError)? as u32 + 1;
-        let name_start = indices.next_back().ok_or(ParseError)? as u32 + 1;
+        let last = dashes[dashes.len() - 1];
+        let last_part = &value[last + 1..];
+        let is_plain_version =
+            last_part.contains('.') && last_part.chars().all(|c| c.is_ascii_digit() || c == '.');
+
+        // Hexium allows prerelease versions like `1.0.0-beta.1`, whose dash
+        // would otherwise be taken for the one before the version.
+        let version_dash = if is_plain_version {
+            dashes.len() - 1
+        } else {
+            (1..dashes.len())
+                .find(|&i| semver::Version::parse(&value[dashes[i] + 1..]).is_ok())
+                .unwrap_or(dashes.len() - 1)
+        };
 
         Ok(Self {
+            name_start: dashes[version_dash - 1] as u32 + 1,
+            version_start: dashes[version_dash] as u32 + 1,
             repr: value,
-            name_start,
-            version_start,
         })
     }
 }
@@ -344,5 +359,39 @@ struct PackageIdentPath<'a>(&'a PackageIdent);
 impl Display for PackageIdentPath<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}/{}", self.0.owner(), self.0.name(),)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_plain_version() {
+        let ident: VersionIdent = "denikson-BepInExPack_Valheim-5.4.2360".parse().unwrap();
+        assert_eq!(
+            ident.split(),
+            ("denikson", "BepInExPack_Valheim", "5.4.2360")
+        );
+    }
+
+    #[test]
+    fn parses_prerelease_version() {
+        let ident: VersionIdent = "Wubarrk-Runic-0.1.0-alpha.1".parse().unwrap();
+        assert_eq!(ident.split(), ("Wubarrk", "Runic", "0.1.0-alpha.1"));
+
+        let ident: VersionIdent = "Some-Team-Mod-1.0.0-1".parse().unwrap();
+        assert_eq!(ident.split(), ("Some-Team", "Mod", "1.0.0-1"));
+    }
+
+    #[test]
+    fn keeps_dashes_in_owner() {
+        let ident: VersionIdent = "Some-Team-Mod-1.2.3".parse().unwrap();
+        assert_eq!(ident.split(), ("Some-Team", "Mod", "1.2.3"));
+    }
+
+    #[test]
+    fn rejects_missing_parts() {
+        assert!("Mod-1.0.0".parse::<VersionIdent>().is_err());
     }
 }

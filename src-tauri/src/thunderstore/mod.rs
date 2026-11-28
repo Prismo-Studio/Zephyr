@@ -14,12 +14,14 @@ use uuid::Uuid;
 
 use crate::{game::Game, state::ManagerExt};
 
+pub mod backend;
 pub mod cache;
 pub mod commands;
 pub mod query;
 pub mod token;
 
 mod fetch;
+pub use backend::Backend;
 pub use fetch::wait_for_fetch;
 
 mod models;
@@ -154,11 +156,13 @@ impl Thunderstore {
             .ok_or_else(|| eyre!("package with id {uuid} not found",))
     }
 
-    /// Finds a package with the given `full_name` (formatted as `owner-name`).
+    /// Finds a package with the given `full_name` (formatted as `owner-name`),
+    /// preferring Thunderstore when it is published on several backends.
     pub fn find_package<'a>(&'a self, full_name: &str) -> Result<&'a PackageListing> {
         self.packages
             .values()
-            .find(|package| package.ident.as_str() == full_name)
+            .filter(|package| package.ident.as_str() == full_name)
+            .min_by_key(|package| package.backend)
             .ok_or_else(|| eyre!("package {full_name} not found",))
     }
 
@@ -184,22 +188,34 @@ impl Thunderstore {
         name: &str,
         version: &str,
     ) -> Result<BorrowedMod<'a>> {
-        let package = self
+        let mut packages = self
             .packages
             .values()
-            .find(|package| package.owner() == owner && package.name() == name)
-            .ok_or_else(|| eyre!("package {}-{} not found", owner, name))?;
+            .filter(|package| package.owner() == owner && package.name() == name)
+            .collect::<Vec<_>>();
 
-        let version = package.get_version_with_num(version).ok_or_else(|| {
-            eyre!(
-                "version {} not found in package {}-{}",
-                version,
-                owner,
-                name
-            )
-        })?;
+        if packages.is_empty() {
+            return Err(eyre!("package {}-{} not found", owner, name));
+        }
 
-        Ok((package, version).into())
+        // the same package can be on several backends with different versions
+        packages.sort_by_key(|package| package.backend);
+
+        packages
+            .into_iter()
+            .find_map(|package| {
+                package
+                    .get_version_with_num(version)
+                    .map(|found| (package, found).into())
+            })
+            .ok_or_else(|| {
+                eyre!(
+                    "version {} not found in package {}-{}",
+                    version,
+                    owner,
+                    name
+                )
+            })
     }
 
     /// Switches the active game, clearing the package map and aborting ongoing fetch tasks.

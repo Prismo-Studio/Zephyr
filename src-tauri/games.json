@@ -1765,6 +1765,7 @@
 	},
 	{
 		"name": "R.E.P.O.",
+		"hexium": true,
 		"slug": "repo",
 		"popular": true,
 		"modLoader": {
@@ -1860,6 +1861,7 @@
 	},
 	{
 		"name": "Risk of Rain 2",
+		"hexium": true,
 		"slug": "riskofrain2",
 		"r2dirName": "RiskOfRain2",
 		"popular": true,
@@ -2179,6 +2181,7 @@
 	},
 	{
 		"name": "Sunkenland",
+		"hexium": true,
 		"modLoader": {
 			"name": "BepInEx",
 			"packageName": "SunkenlandModding-BepInExPack_Sunkenland"
@@ -2448,6 +2451,7 @@
 	},
 	{
 		"name": "Valheim",
+		"hexium": true,
 		"popular": true,
 		"modLoader": {
 			"name": "BepInEx",

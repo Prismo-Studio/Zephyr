@@ -479,10 +479,7 @@ async fn download(
         app,
     );
 
-    let url = format!(
-        "https://thunderstore.io/package/download/{}",
-        install.ident.path()
-    );
+    let url = install.backend.download_url(&install.ident);
 
     let mut stream = app
         .http()

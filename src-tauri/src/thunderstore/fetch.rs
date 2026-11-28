@@ -1,5 +1,6 @@
 use core::str;
 use std::{
+    collections::HashSet,
     io::Read,
     sync::LazyLock,
     time::{Duration, Instant},
@@ -13,7 +14,14 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 
-use crate::{game::Game, logger, state::ManagerExt, thunderstore::PackageListing};
+use uuid::Uuid;
+
+use crate::{
+    game::Game,
+    logger,
+    state::ManagerExt,
+    thunderstore::{Backend, PackageListing},
+};
 
 pub(super) async fn fetch_package_loop(game: Game, app: AppHandle) {
     const FETCH_INTERVAL: Duration = Duration::from_secs(60 * 15);
@@ -74,63 +82,44 @@ pub(super) async fn fetch_packages(
 ) -> Result<()> {
     let start_time = Instant::now();
 
-    let index_url = format!(
-        "https://thunderstore.io/c/{}/api/v1/package-listing-index/",
-        game.slug
-    );
-
-    let bytes = app
-        .http()
-        .get(index_url)
-        .send()
-        .await?
-        .error_for_status()?
-        .bytes()
-        .await?;
-
-    let urls: Vec<String> = serde_json::from_reader(GzDecoder::new(&bytes[..]))?;
-
-    let mut package_count = 0;
     let mut package_buffer = IndexMap::new();
+    let mut package_count = 0;
 
-    let (tx, mut rx) = mpsc::channel(urls.len());
+    for backend in Backend::all(game) {
+        let result = fetch_backend(
+            backend,
+            game,
+            write_directly,
+            &mut package_buffer,
+            &mut package_count,
+            app,
+        )
+        .await;
 
-    let handle = app.to_owned();
-    tokio::spawn(async move {
-        if let Err(err) = fetch_chunks(tx, urls, handle).await {
-            error!("failed to request package listing chunks: {:#}", err);
+        let Err(err) = result else { continue };
+
+        if backend == Backend::Thunderstore {
+            return Err(err);
         }
-    });
 
-    while let Some(chunk) = rx.recv().await {
-        let mut text = String::new();
-        let mut decoder = GzDecoder::new(&chunk[..]);
-        decoder.read_to_string(&mut text)?;
+        // a second backend being down should not take Thunderstore mods with it,
+        // nor drop the packages it gave on the previous fetch
+        warn!(
+            "failed to fetch packages from {}: {:#}",
+            backend.name(),
+            err
+        );
 
-        let packages: Vec<PackageListing> = serde_json::from_str(&text)?;
-
-        let packages = packages
-            .into_iter()
-            .filter(|package| {
-                !EXCLUDED_PACKAGES
+        if !write_directly {
+            let state = app.lock_thunderstore();
+            package_buffer.extend(
+                state
+                    .packages
                     .iter()
-                    .any(|excluded| package.full_name() == *excluded)
-            })
-            .map(|package| (package.uuid, package));
-
-        if write_directly {
-            let mut state = app.lock_thunderstore();
-            let prev_count = state.packages.len();
-            state.packages.extend(packages);
-
-            package_count += state.packages.len() - prev_count;
-        } else {
-            package_buffer.extend(packages);
-
-            package_count = package_buffer.len();
-        };
-
-        emit_update(package_count, app);
+                    .filter(|(_, package)| package.backend == backend)
+                    .map(|(uuid, package)| (*uuid, package.clone())),
+            );
+        }
     }
 
     let mut state = app.lock_thunderstore();
@@ -151,15 +140,110 @@ pub(super) async fn fetch_packages(
 
     app.emit("status_update", None::<String>).ok();
 
-    return Ok(());
+    Ok(())
+}
 
-    fn emit_update(mods: usize, app: &AppHandle) {
+async fn fetch_backend(
+    backend: Backend,
+    game: Game,
+    write_directly: bool,
+    package_buffer: &mut IndexMap<Uuid, PackageListing>,
+    package_count: &mut usize,
+    app: &AppHandle,
+) -> Result<()> {
+    let bytes = app
+        .http()
+        .get(backend.index_url(game))
+        .send()
+        .await?
+        .error_for_status()?
+        .bytes()
+        .await?;
+
+    let urls: Vec<String> = serde_json::from_reader(GzDecoder::new(&bytes[..]))?;
+
+    // Hexium mirrors many Thunderstore packages under the same uuid and name,
+    // so only packages Thunderstore does not have are taken from it
+    let mirrored: HashSet<String> = if backend == Backend::Thunderstore {
+        HashSet::new()
+    } else {
+        let state;
+        let packages = if write_directly {
+            state = app.lock_thunderstore();
+            &state.packages
+        } else {
+            &*package_buffer
+        };
+        packages
+            .values()
+            .filter(|package| package.backend == Backend::Thunderstore)
+            .map(|package| package.full_name().to_owned())
+            .collect()
+    };
+
+    let (tx, mut rx) = mpsc::channel(urls.len().max(1));
+
+    let handle = app.to_owned();
+    tokio::spawn(async move {
+        if let Err(err) = fetch_chunks(tx, urls, handle).await {
+            error!("failed to request package listing chunks: {:#}", err);
+        }
+    });
+
+    while let Some(chunk) = rx.recv().await {
+        let mut text = String::new();
+        let mut decoder = GzDecoder::new(&chunk[..]);
+        decoder.read_to_string(&mut text)?;
+
+        let packages: Vec<PackageListing> = serde_json::from_str(&text)?;
+
+        let mut state = write_directly.then(|| app.lock_thunderstore());
+        let target = match &mut state {
+            Some(state) => &mut state.packages,
+            None => &mut *package_buffer,
+        };
+
+        let packages = packages
+            .into_iter()
+            .filter(|package| {
+                !EXCLUDED_PACKAGES
+                    .iter()
+                    .any(|excluded| package.full_name() == *excluded)
+            })
+            .filter(|package| {
+                backend == Backend::Thunderstore
+                    || !(mirrored.contains(package.full_name())
+                        || target
+                            .get(&package.uuid)
+                            .is_some_and(|existing| existing.backend == Backend::Thunderstore))
+            })
+            .map(|mut package| {
+                package.backend = backend;
+                if backend == Backend::Thunderstore {
+                    for version in &mut package.versions {
+                        version.icon = None;
+                    }
+                }
+                (package.uuid, package)
+            })
+            .collect::<Vec<_>>();
+
+        let prev_count = target.len();
+        target.extend(packages);
+        *package_count += target.len() - prev_count;
+        drop(state);
+
         app.emit(
             "status_update",
-            Some(format!("Fetching mods from Thunderstore... {mods}")),
+            Some(format!(
+                "Fetching mods from {}... {package_count}",
+                backend.name()
+            )),
         )
         .ok();
     }
+
+    return Ok(());
 
     async fn fetch_chunks(
         tx: mpsc::Sender<Bytes>,
@@ -167,7 +251,14 @@ pub(super) async fn fetch_packages(
         app: AppHandle,
     ) -> Result<()> {
         for url in urls {
-            let bytes = app.http().get(url).send().await?.bytes().await?;
+            let bytes = app
+                .http()
+                .get(url)
+                .send()
+                .await?
+                .error_for_status()?
+                .bytes()
+                .await?;
             tx.send(bytes)
                 .await
                 .context("chunk channel closed too early")?;

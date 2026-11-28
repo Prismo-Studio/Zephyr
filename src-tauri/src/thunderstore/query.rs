@@ -1,4 +1,4 @@
-use std::{cmp::Ordering, collections::HashSet, time::Duration};
+use std::{cmp::Ordering, collections::HashSet, path::PathBuf, time::Duration};
 
 use eyre::Result;
 use internment::Intern;
@@ -9,7 +9,7 @@ use tracing::info;
 
 use super::{
     models::{FrontendMod, FrontendModKind, FrontendVersion, IntoFrontendMod},
-    BorrowedMod,
+    Backend, BorrowedMod,
 };
 use crate::{
     profile::{LocalMod, Profile},
@@ -55,6 +55,8 @@ pub struct QueryModsArgs {
     pub include_enabled: bool,
     pub sort_by: SortBy,
     pub sort_order: SortOrder,
+    #[serde(default)]
+    pub backend: Option<Backend>,
 }
 
 pub async fn query_loop(app: AppHandle) -> Result<()> {
@@ -115,6 +117,10 @@ impl Queryable for BorrowedMod<'_> {
         if !args.include_nsfw && pkg.has_nsfw_content
             || !args.include_deprecated && pkg.is_deprecated
         {
+            return false;
+        }
+
+        if args.backend.is_some_and(|backend| backend != pkg.backend) {
             return false;
         }
 
@@ -210,8 +216,8 @@ impl IntoFrontendMod for BorrowedMod<'_> {
                 })
                 .collect(),
             kind: FrontendModKind::Remote,
-            icon: None,
-            source: None,
+            icon: vers.icon.as_ref().map(PathBuf::from),
+            source: (pkg.backend != Backend::Thunderstore).then(|| pkg.backend.as_str().to_owned()),
             external_id: None,
         }
     }

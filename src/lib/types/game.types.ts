@@ -12,6 +12,7 @@ export type Game = {
 	favorite: boolean;
 	modLoader: ModLoader;
 	popular: boolean;
+	hexium?: boolean;
 };
 
 export enum ModLoader {

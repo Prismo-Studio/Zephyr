@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '@iconify/svelte';
 	import Checkbox from '$lib/components/ui/Checkbox.svelte';
 	import ModListFilters from '$lib/components/mod-list/ModListFilters.svelte';
 	import games from '$lib/state/game.svelte';
@@ -17,6 +18,8 @@
 		showCurseForgeToggle: boolean;
 		showZephyrModsOnly: boolean;
 		showZephyrModsToggle: boolean;
+		showHexiumOnly: boolean;
+		showHexiumToggle: boolean;
 		mods?: Mod[];
 		ontoggleSelectAll: () => void;
 	};
@@ -31,6 +34,8 @@
 		showCurseForgeToggle,
 		showZephyrModsOnly = $bindable(),
 		showZephyrModsToggle,
+		showHexiumOnly = $bindable(),
+		showHexiumToggle,
 		mods = [],
 		ontoggleSelectAll
 	}: Props = $props();
@@ -108,6 +113,13 @@
 				<label class="z-filter-toggle">
 					<Checkbox bind:checked={showZephyrModsOnly} />
 					<span>Zephyr Mods</span>
+				</label>
+			{/if}
+			{#if showHexiumToggle}
+				<label class="z-filter-toggle">
+					<Checkbox bind:checked={showHexiumOnly} />
+					<Icon icon="mdi:hexagon-multiple" class="z-hexium-icon" />
+					<span>Hexium</span>
 				</label>
 			{/if}
 
@@ -191,6 +203,10 @@
 		padding: 4px 10px;
 		border-radius: var(--radius-sm);
 		transition: background var(--transition-fast);
+	}
+
+	:global(.z-hexium-icon) {
+		color: #f5a524;
 	}
 
 	.z-filter-toggle:hover {

@@ -18,6 +18,7 @@ pub struct FrontendGame {
     name: &'static str,
     slug: &'static str,
     popular: bool,
+    hexium: bool,
     mod_loader: &'static str,
     platforms: Vec<Platform>,
 }
@@ -30,6 +31,7 @@ impl From<Game> for FrontendGame {
             name: value.name,
             slug: &*value.slug,
             popular: value.popular,
+            hexium: value.hexium,
             mod_loader: value.mod_loader.as_str(),
             platforms,
         }

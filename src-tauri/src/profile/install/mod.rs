@@ -32,7 +32,7 @@ use crate::{
     prefs::Prefs,
     profile::{ProfileMod, ProfileModKind, ThunderstoreMod},
     state::ManagerExt,
-    thunderstore::{BorrowedMod, ModId, Thunderstore, VersionIdent},
+    thunderstore::{Backend, BorrowedMod, ModId, Thunderstore, VersionIdent},
 };
 
 mod cache;
@@ -98,6 +98,8 @@ pub struct ModInstall {
     ///
     /// This is mainly used to retain the install date when updating mods.
     install_time: Option<DateTime<Utc>>,
+    #[serde(default)]
+    backend: Backend,
 }
 
 impl ModInstall {
@@ -110,6 +112,7 @@ impl ModInstall {
             enabled: true,
             index: None,
             install_time: None,
+            backend: borrowed.package.backend,
         }
     }
 

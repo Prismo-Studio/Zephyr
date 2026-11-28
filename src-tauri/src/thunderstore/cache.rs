@@ -52,15 +52,12 @@ pub async fn get_markdown(
 
     let url = {
         let thunderstore = app.lock_thunderstore();
-        let ident = mod_id.borrow(&thunderstore)?.ident();
+        let borrowed = mod_id.borrow(&thunderstore)?;
 
-        format!(
-            "https://thunderstore.io/api/experimental/package/{}/{}/{}/{}/",
-            ident.owner(),
-            ident.name(),
-            ident.version(),
-            cache
-        )
+        borrowed
+            .package
+            .backend
+            .markdown_url(borrowed.ident(), cache)
     };
 
     let response: MarkdownResponse = app

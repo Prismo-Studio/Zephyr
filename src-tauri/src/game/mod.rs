@@ -172,6 +172,9 @@ struct JsonGame<'a> {
 
     #[serde(borrow, default)]
     platforms: Platforms<'a>,
+
+    #[serde(default)]
+    hexium: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -184,6 +187,8 @@ pub struct GameData<'a> {
     pub server: bool,
     pub mod_loader: ModLoader<'a>,
     pub platforms: Platforms<'a>,
+    /// Whether the game also has a community on Hexium, at `<slug>.hexium.gg`.
+    pub hexium: bool,
 }
 
 impl<'a> From<JsonGame<'a>> for GameData<'a> {
@@ -196,6 +201,7 @@ impl<'a> From<JsonGame<'a>> for GameData<'a> {
             r2_dir_name,
             mod_loader,
             platforms,
+            hexium,
         } = value;
 
         let slug = match slug {
@@ -216,6 +222,7 @@ impl<'a> From<JsonGame<'a>> for GameData<'a> {
             server,
             mod_loader,
             platforms,
+            hexium,
         }
     }
 }

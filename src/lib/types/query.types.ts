@@ -22,6 +22,7 @@ export type QueryModsArgs = {
 	sortBy: SortBy;
 	sortOrder: SortOrder;
 	maxCount: number;
+	backend?: 'thunderstore' | 'hexium' | null;
 };
 
 export type QueryModsArgsWithoutMax = Omit<QueryModsArgs, 'maxCount'>;

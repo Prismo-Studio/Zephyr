@@ -9,7 +9,7 @@ use internment::Intern;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{PackageIdent, VersionIdent};
+use super::{Backend, PackageIdent, VersionIdent};
 use crate::{game::Game, profile::Profile};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq)]
@@ -28,6 +28,8 @@ pub struct PackageListing {
     #[serde(rename = "uuid4")]
     pub uuid: Uuid,
     pub versions: Vec<PackageVersion>,
+    #[serde(default)]
+    pub backend: Backend,
 }
 
 impl PackageListing {
@@ -75,20 +77,11 @@ impl PackageListing {
     }
 
     pub fn owner_url(&self, game: Game) -> String {
-        format!(
-            "https://thunderstore.io/c/{}/p/{}/",
-            game.slug,
-            self.owner()
-        )
+        self.backend.owner_url(game, self.owner())
     }
 
     pub fn url(&self, game: Game) -> String {
-        format!(
-            "https://thunderstore.io/c/{}/p/{}/{}/",
-            game.slug,
-            self.owner(),
-            self.name()
-        )
+        self.backend.package_url(game, self.owner(), self.name())
     }
 }
 
@@ -117,6 +110,9 @@ pub struct PackageVersion {
     #[serde(rename = "uuid4")]
     pub uuid: Uuid,
     pub website_url: Intern<String>,
+    /// Only kept for Hexium, whose icons are not on the Thunderstore CDN.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 impl PackageVersion {
@@ -325,6 +321,7 @@ mod tests {
             rating_score: 0,
             uuid: Uuid::nil(),
             versions: Vec::new(),
+            backend: Backend::Thunderstore,
         }
     }
 

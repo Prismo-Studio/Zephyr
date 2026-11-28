@@ -83,11 +83,14 @@
 
 	let showCurseForgeOnly = $state(false);
 	let showZephyrModsOnly = $state(false);
+	let showHexiumOnly = $state(false);
 	let hasRefreshed = $state(false);
 	let filtersExpanded = $state(false);
 
 	let sourceFilteredMods = $derived(
-		showZephyrModsOnly
+		showHexiumOnly
+			? mods.filter((mm) => mm.source === 'hexium')
+			: showZephyrModsOnly
 			? mods.filter((mm) => mm.uuid.startsWith('zephyrmods:'))
 			: showCurseForgeOnly
 				? mods.filter((mm) => mm.uuid.startsWith('curseforge:') || isServerMod(mm))
@@ -336,6 +339,7 @@
 		maxCount = 30;
 		showCurseForgeOnly = false;
 		showZephyrModsOnly = false;
+		showHexiumOnly = false;
 		selectedModIds = [];
 		cachedSelectedMods.clear();
 		multiViewIndex = 0;
@@ -359,7 +363,7 @@
 			lastGameSlug = currentSlug;
 		}
 
-		const queryHash = JSON.stringify(modQuery.current);
+		const queryHash = JSON.stringify(modQuery.current) + showHexiumOnly;
 		if (queryHash !== lastQueryHash) {
 			lastQueryHash = queryHash;
 			resetPagination();
@@ -432,7 +436,11 @@
 	}
 
 	async function refreshThunderstore() {
-		thunderstoreMods = await api.thunderstore.query({ ...modQuery.current, maxCount });
+		thunderstoreMods = await api.thunderstore.query({
+			...modQuery.current,
+			maxCount,
+			backend: showHexiumOnly ? 'hexium' : null
+		});
 		await refreshZephyrMods();
 		syncBrowseMods();
 
@@ -640,6 +648,7 @@
 	$effect(() => {
 		if (maxCount > 0) {
 			JSON.stringify(modQuery.current);
+			showHexiumOnly;
 			profiles.active;
 			games.active;
 			activeSource;
@@ -730,6 +739,8 @@
 				showCurseForgeToggle={showCfToggle}
 				bind:showZephyrModsOnly
 				showZephyrModsToggle={zephyrModsEnabled.current && communityMods.length > 0}
+				bind:showHexiumOnly
+				showHexiumToggle={!!games.active?.hexium}
 				{mods}
 				ontoggleSelectAll={toggleSelectAll}
 			/>
