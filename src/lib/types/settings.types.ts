@@ -18,7 +18,7 @@ export type Prefs = {
 	dpiScale: number;
 	language: string;
 	gamepadEnabled: boolean;
-	gamePrefs: Map<string, GamePrefs>;
+	gamePrefs: Record<string, GamePrefs>;
 	disabledPlugins: string[];
 	installedPlugins: string[];
 };

@@ -9,6 +9,8 @@
 	import SourcesSection from '$lib/components/prefs/SourcesSection.svelte';
 	import BehaviorSection from '$lib/components/prefs/BehaviorSection.svelte';
 	import PathsSection from '$lib/components/prefs/PathsSection.svelte';
+	import LaunchSection from '$lib/components/prefs/LaunchSection.svelte';
+	import games from '$lib/state/game.svelte';
 	import ActionsSection from '$lib/components/prefs/ActionsSection.svelte';
 	import PrivacySection from '$lib/components/prefs/PrivacySection.svelte';
 	import AboutSection from '$lib/components/prefs/AboutSection.svelte';
@@ -47,6 +49,7 @@
 		<SourcesSection />
 		{#if prefs}
 			<BehaviorSection {prefs} onsave={savePrefs} />
+			{#if games.active}<LaunchSection {prefs} game={games.active} onsave={savePrefs} />{/if}
 			<PathsSection {prefs} onsave={savePrefs} />
 		{/if}
 		<ActionsSection />
