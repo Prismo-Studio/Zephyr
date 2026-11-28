@@ -4,6 +4,35 @@ All notable changes to Zephyr are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Hexium as a mod source** for Valheim, Sunkenland, R.E.P.O. and Risk of
+  Rain 2. Hexium mods show up in Browse next to Thunderstore ones with a
+  Hexium badge, and install, update and resolve dependencies the same way.
+  Mods Hexium mirrors from Thunderstore are shown once, from Thunderstore.
+  A Hexium filter in Browse shows only Hexium mods.
+- **Launch settings per game** in Settings: launch the game's executable
+  directly instead of through its launcher, and pass extra launch arguments.
+- **Delete config files** from the Config page: one at a time from the file
+  list or the header, or all of them at once with "Clear configs". Files go
+  to the recycle bin.
+- **Discord button** in the sidebar, opening an invite to the community
+  server.
+
+### Fixed
+
+- Zephyr can be started from a game's Steam launch options with
+  `zephyr.exe %command%`. It opens on that game, and launching it runs the
+  command Steam passed (launch options like `-force-vulkan` included) instead
+  of asking Steam, which ignored the request since it saw the game as already
+  running. The "unexpected argument" error on startup is gone too.
+- Launching a profile without BepInEx now says so plainly instead of showing a
+  system "path not found" error.
+- Mod versions with a prerelease tag (`1.0.0-beta.1`) are read correctly
+  instead of being split at the wrong dash.
+
 ## [1.3.3] - 2026-08-11
 
 ### Added
