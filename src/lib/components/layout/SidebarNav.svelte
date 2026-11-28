@@ -5,6 +5,18 @@
 	import { m } from '$lib/paraglide/messages';
 	import { i18nState } from '$lib/i18nCore.svelte';
 	import plugins from '$lib/state/plugins.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
+	import { open as openExternal } from '@tauri-apps/plugin-shell';
+
+	const DISCORD_URL = 'https://discord.gg/UqTgDf6m9b';
+
+	let discordOpen = $state(false);
+
+	function joinDiscord() {
+		discordOpen = false;
+		openExternal(DISCORD_URL);
+	}
 
 	type NavItem = {
 		path: string;
@@ -100,7 +112,33 @@
 			</a>
 		</Tooltip>
 	{/each}
+
+	<Tooltip text={i18nState.locale && m.navBar_label_discord()} position="right" delay={300}>
+		<button type="button" class="z-nav-item z-nav-discord" onclick={() => (discordOpen = true)}>
+			<Icon icon="mdi:discord" class="z-nav-icon" />
+			<span class="z-nav-label">{i18nState.locale && m.navBar_label_discord()}</span>
+		</button>
+	</Tooltip>
 </nav>
+
+<Modal
+	bind:open={discordOpen}
+	title={(i18nState.locale && m.discord_title()) ?? ''}
+	onclose={() => (discordOpen = false)}
+>
+	{#snippet children()}
+		<p class="z-discord-desc">{i18nState.locale && m.discord_content()}</p>
+	{/snippet}
+	{#snippet actions()}
+		<Button variant="ghost" onclick={() => (discordOpen = false)}>
+			{i18nState.locale && m.dialog_cancel()}
+		</Button>
+		<Button variant="primary" onclick={joinDiscord}>
+			{#snippet icon()}<Icon icon="mdi:discord" />{/snippet}
+			{i18nState.locale && m.discord_join()}
+		</Button>
+	{/snippet}
+</Modal>
 
 <style>
 	.z-sidebar-nav {
@@ -125,6 +163,24 @@
 		transition: all var(--transition-fast);
 		position: relative;
 		width: 100%;
+	}
+
+	.z-nav-discord {
+		border: none;
+		background: none;
+		cursor: pointer;
+		font: inherit;
+	}
+
+	.z-nav-item.z-nav-discord:hover,
+	.z-nav-item.z-nav-discord:hover :global(.z-nav-icon) {
+		color: #5865f2;
+	}
+
+	.z-discord-desc {
+		color: var(--text-secondary);
+		line-height: 1.5;
+		margin: 0;
 	}
 
 	.z-nav-item:hover {

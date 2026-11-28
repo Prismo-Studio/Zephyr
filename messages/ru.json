@@ -710,5 +710,9 @@
 	"plugins_uninstall_external_note": "Его файлы будут удалены, а функция скрыта в приложении.",
 	"plugins_uninstall_cancel": "Отмена",
 	"plugins_description_archipelago": "Мультимировой рандомайзер со встроенной средой Python, генерацией сидов, хостингом сервера и YAML-конфигуратором.",
-	"app_toast_dataRefreshed": "Данные обновлены"
+	"app_toast_dataRefreshed": "Данные обновлены",
+	"navBar_label_discord": "Discord",
+	"discord_title": "Присоединяйтесь к Discord",
+	"discord_content": "Сервер пока тихий, и в нём меньше 50 участников. Заходите поздороваться, делитесь сборками, сообщайте об ошибках и приглашайте друзей, чтобы оживить его!",
+	"discord_join": "Присоединиться"
 }

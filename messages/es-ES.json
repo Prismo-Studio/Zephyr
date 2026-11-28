@@ -704,5 +704,9 @@
 	"plugins_uninstall_external_note": "Sus archivos se eliminarán y la función se ocultará de la aplicación.",
 	"plugins_uninstall_cancel": "Cancelar",
 	"plugins_description_archipelago": "Aleatorizador multimundo con runtime de Python integrado, generación de semillas, alojamiento de servidor y configurador YAML.",
-	"app_toast_dataRefreshed": "Datos actualizados"
+	"app_toast_dataRefreshed": "Datos actualizados",
+	"navBar_label_discord": "Discord",
+	"discord_title": "Únete al Discord",
+	"discord_content": "El servidor todavía está tranquilo y tiene menos de 50 miembros. Pasa a saludar, comparte tus configuraciones, reporta errores e invita a tus amigos para darle vida.",
+	"discord_join": "Unirse al servidor"
 }

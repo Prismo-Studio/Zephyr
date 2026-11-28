@@ -646,5 +646,9 @@
 	"plugins_uninstall_external_note": "Os arquivos serão removidos e o recurso ficará oculto no aplicativo.",
 	"plugins_uninstall_cancel": "Cancelar",
 	"plugins_description_archipelago": "Randomizador multimundo com runtime Python integrado, geração de seeds, hospedagem de servidor e configurador YAML.",
-	"app_toast_dataRefreshed": "Dados atualizados"
+	"app_toast_dataRefreshed": "Dados atualizados",
+	"navBar_label_discord": "Discord",
+	"discord_title": "Entre no Discord",
+	"discord_content": "O servidor ainda está calmo e tem menos de 50 membros. Passe para dar um oi, compartilhe seus setups, relate bugs e convide seus amigos para movimentá-lo!",
+	"discord_join": "Entrar no servidor"
 }

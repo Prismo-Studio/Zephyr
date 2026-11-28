@@ -715,5 +715,9 @@
 	"plugins_uninstall_external_note": "ستُحذف ملفاتها وستُخفى الميزة من التطبيق.",
 	"plugins_uninstall_cancel": "إلغاء",
 	"plugins_description_archipelago": "موزّع عشوائي متعدّد العوالم مع بيئة تشغيل Python مضمّنة، وتوليد البذور، واستضافة الخادم، ومُعدّ ملفات YAML.",
-	"app_toast_dataRefreshed": "تم تحديث البيانات"
+	"app_toast_dataRefreshed": "تم تحديث البيانات",
+	"navBar_label_discord": "ديسكورد",
+	"discord_title": "انضم إلى ديسكورد",
+	"discord_content": "الخادم لا يزال هادئًا ويضم أقل من 50 عضوًا. تعال وألقِ التحية، شارك إعداداتك، أبلغ عن الأخطاء، وادعُ أصدقاءك لإحيائه!",
+	"discord_join": "انضم إلى الخادم"
 }
