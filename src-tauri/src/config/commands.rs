@@ -94,3 +94,23 @@ pub fn delete_config_file(file: &Path, app: AppHandle) -> Result<()> {
 
     Ok(())
 }
+
+#[command]
+pub fn delete_all_config_files(app: AppHandle) -> Result<usize> {
+    let mut manager = app.lock_manager();
+
+    let profile = manager.active_profile_mut();
+
+    let paths = profile
+        .config_cache
+        .0
+        .iter()
+        .map(|file| profile.path.join(&file.relative_path))
+        .filter(|path| path.exists())
+        .collect::<Vec<_>>();
+
+    trash::delete_all(&paths).context("failed to move files to recycle bin")?;
+    profile.config_cache.0.clear();
+
+    Ok(paths.len())
+}

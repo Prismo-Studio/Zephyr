@@ -7,6 +7,8 @@
 	import Input from '$lib/components/ui/Input.svelte';
 
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
+	import { pushInfoToast } from '$lib/toast.svelte';
 	import * as api from '$lib/api';
 	import type { ConfigFile, ConfigEntry, ConfigSection, ConfigValue } from '$lib/types';
 	import { onMount } from 'svelte';
@@ -155,6 +157,26 @@
 		await api.config.openFile(file);
 	}
 
+	async function deleteFile(file: ConfigFile) {
+		await api.config.deleteFile(file);
+		if (selectedFile?.relativePath === file.relativePath) {
+			selectedFile = null;
+			persistSelection(null);
+		}
+		await refresh();
+	}
+
+	let clearAllOpen = $state(false);
+
+	async function clearAll() {
+		clearAllOpen = false;
+		const count = await api.config.deleteAllFiles();
+		selectedFile = null;
+		persistSelection(null);
+		await refresh();
+		pushInfoToast({ message: m.config_clearAll_done({ count }) });
+	}
+
 	let filteredFiles = $derived(
 		searchTerm
 			? configFiles.filter((f) => displayName(f).toLowerCase().includes(searchTerm.toLowerCase()))
@@ -175,6 +197,16 @@
 					{#snippet icon()}<Icon icon="mdi:open-in-new" />{/snippet}
 					{i18nState.locale && m.config_openFile()}
 				</Button>
+				<Button variant="ghost" size="sm" onclick={() => deleteFile(selectedFile!)}>
+					{#snippet icon()}<Icon icon="mdi:delete-outline" />{/snippet}
+					{i18nState.locale && m.config_deleteFile()}
+				</Button>
+			{/if}
+			{#if configFiles.length > 0}
+				<Button variant="ghost" size="sm" onclick={() => (clearAllOpen = true)}>
+					{#snippet icon()}<Icon icon="mdi:delete-sweep-outline" />{/snippet}
+					{i18nState.locale && m.config_clearAll()}
+				</Button>
 			{/if}
 		{/snippet}
 	</Header>
@@ -193,21 +225,30 @@
 
 			<div class="z-config-files">
 				{#each filteredFiles as file}
-					<button
-						class="z-config-file"
-						class:active={selectedFile?.relativePath === file.relativePath}
-						onclick={() => pickFile(file)}
-					>
-						<Icon
-							icon={file.type === 'ok'
-								? 'mdi:file-cog'
-								: file.type === 'err'
-									? 'mdi:file-alert'
-									: 'mdi:file-question'}
-							class={file.type === 'err' ? 'text-error' : ''}
-						/>
-						<span>{displayName(file)}</span>
-					</button>
+					<div class="z-config-file-row">
+						<button
+							class="z-config-file"
+							class:active={selectedFile?.relativePath === file.relativePath}
+							onclick={() => pickFile(file)}
+						>
+							<Icon
+								icon={file.type === 'ok'
+									? 'mdi:file-cog'
+									: file.type === 'err'
+										? 'mdi:file-alert'
+										: 'mdi:file-question'}
+								class={file.type === 'err' ? 'text-error' : ''}
+							/>
+							<span>{displayName(file)}</span>
+						</button>
+						<button
+							class="z-config-file-delete"
+							onclick={() => deleteFile(file)}
+							title={i18nState.locale && m.config_deleteFile()}
+						>
+							<Icon icon="mdi:close" />
+						</button>
+					</div>
 				{/each}
 
 				{#if filteredFiles.length === 0}
@@ -353,6 +394,27 @@
 	</div>
 </div>
 
+<Modal
+	bind:open={clearAllOpen}
+	title={(i18nState.locale && m.config_clearAll_title()) ?? ''}
+	onclose={() => (clearAllOpen = false)}
+>
+	{#snippet children()}
+		<p class="z-config-clear-desc">
+			{i18nState.locale && m.config_clearAll_content({ count: configFiles.length })}
+		</p>
+	{/snippet}
+	{#snippet actions()}
+		<Button variant="ghost" onclick={() => (clearAllOpen = false)}>
+			{i18nState.locale && m.dialog_cancel()}
+		</Button>
+		<Button variant="danger" onclick={clearAll}>
+			{#snippet icon()}<Icon icon="mdi:delete-sweep" />{/snippet}
+			{i18nState.locale && m.config_clearAll()}
+		</Button>
+	{/snippet}
+</Modal>
+
 <style>
 	.z-config-page {
 		display: flex;
@@ -411,6 +473,49 @@
 	.z-config-file.active {
 		background: var(--bg-active);
 		color: var(--text-accent);
+	}
+
+	.z-config-file-row {
+		position: relative;
+	}
+
+	.z-config-file-row .z-config-file {
+		padding-right: 28px;
+	}
+
+	.z-config-file-delete {
+		position: absolute;
+		top: 50%;
+		right: 4px;
+		transform: translateY(-50%);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border: none;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+		opacity: 0;
+		transition: all var(--transition-fast);
+	}
+
+	.z-config-file-row:hover .z-config-file-delete,
+	.z-config-file-delete:focus-visible {
+		opacity: 1;
+	}
+
+	.z-config-file-delete:hover {
+		background: var(--bg-hover);
+		color: var(--error);
+	}
+
+	.z-config-clear-desc {
+		color: var(--text-secondary);
+		font-size: 13px;
+		line-height: 1.5;
 	}
 
 	.z-config-file span {

@@ -334,6 +334,7 @@ pub fn run() {
             config::commands::reset_config_entry,
             config::commands::open_config_file,
             config::commands::delete_config_file,
+            config::commands::delete_all_config_files,
             randomizer::commands::list_supported_games,
             randomizer::commands::get_game_schema,
             randomizer::commands::generate_yaml,

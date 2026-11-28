@@ -21,3 +21,4 @@ export const openFile = (file: ConfigFile) =>
 	invoke('open_config_file', { file: file.relativePath });
 export const deleteFile = (file: ConfigFile) =>
 	invoke('delete_config_file', { file: file.relativePath });
+export const deleteAllFiles = () => invoke<number>('delete_all_config_files');
